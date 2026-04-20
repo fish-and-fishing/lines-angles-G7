@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎱 台球与平行线：角度探索</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .description {
+            text-align: left;
+            background: #e8f4f8;
+            padding: 15px 20px;
+            border-left: 5px solid #3498db;
+            border-radius: 4px;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+        .description p {
+            margin: 8px 0;
+        }
+        #gameCanvas {
+            background-color: #27ae60;
+            border: 15px solid #8e44ad; /* 边框作为球台边缘 */
+            border-radius: 10px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+            display: block;
+            margin: 0 auto;
+            cursor: crosshair;
+        }
+        .controls {
+            margin-top: 25px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        label {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        input[type="number"] {
+            width: 80px;
+            padding: 10px;
+            font-size: 18px;
+            border: 2px solid #ccc;
+            border-radius: 6px;
+            text-align: center;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 18px;
+            font-weight: bold;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.1s;
+        }
+        button:hover {
+            background-color: #c0392b;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        button.reset {
+            background-color: #95a5a6;
+        }
+        button.reset:hover {
+            background-color: #7f8c8d;
+        }
+        #message {
+            margin-top: 20px;
+            font-size: 20px;
+            font-weight: bold;
+            min-height: 30px;
+        }
+        #hint {
+            margin-top: 12px;
+            font-size: 16px;
+            color: #2c3e50;
+            background: #eef9e8;
+            padding: 10px 12px;
+            border-radius: 4px;
+            border-left: 5px solid #2ecc71;
+            text-align: left;
+            display: none;
+        }
+        .math-concept {
+            margin-top: 20px;
+            font-size: 16px;
+            color: #555;
+            background: #fff3cd;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+            border-left: 5px solid #ffc107;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎱 台球与平行线：角度探索</h1>
+    
+    <div class="description">
+        <p><strong>🏆 挑战目标：</strong>通过设置发射角度，让白球经过<strong>一次上方墙壁的反射</strong>后，准确落入右侧的黑洞中。</p>
+        <p><strong>📐 数学原理：</strong>台球桌的上下边缘是互相平行的<strong>平行线</strong>。当球击中墙壁时，<strong>入射角 = 反射角</strong>。</p>
+        <p><em>💡 思考提示：你可以把白球的运动轨迹看作一条截线。利用平行线的<strong>内错角相等</strong>原理，想想看应该用多少度发射呢？</em></p>
+        <p><em>🖱️ 操作：你可以输入角度点击“击球”，也可以直接点击<strong>上边台边</strong>的某一点作为“瞄准反射点”来击球。</em></p>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+    <div class="controls">
+        <label for="angle">发射角度 (与水平向右的夹角):</label>
+        <input type="number" id="angle" value="30" min="1" max="89" step="1">
+        <span style="font-size: 18px; font-weight: bold;">度 (°)</span>
+        <button onclick="shoot()">击球！</button>
+        <button class="reset" onclick="resetShot()">重置击球</button>
+        <button class="reset" onclick="nextHole()">下一个洞</button>
+    </div>
+    
+    <div id="message"></div>
+    <div id="hint"></div>
+    
+    <div id="mathConcept" class="math-concept">
+        <strong>数学解析：</strong>
+        <span id="mathExplanation"></span>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const messageEl = document.getElementById('message');
+    const hintEl = document.getElementById('hint');
+    const angleInputEl = document.getElementById('angle');
+    const mathConceptEl = document.getElementById('mathConcept');
+    const mathExplanationEl = document.getElementById('mathExplanation');
+
+    // 物理参数和状态
+    const BALL_RADIUS = 12;
+    const HOLE_RADIUS = 18;
+    const BALL_SPEED = 15;
+    const MAX_BOUNCES = 10;
+    
+    // 初始位置设计：
+    // y轴总距离从 300 到 12(半径) = 288
+    // 如果要让45度为完美角度，那么水平距离也需要是 288。
+    // 起点 x = 150。反射点 x = 150 + 288 = 438。
+    // 落点 x = 438 + 288 = 726。
+    // 这样，当输入 45° 时，会完美进洞！
+    const START_X = 150;
+    const START_Y = 300;
+
+    let ball = { x: START_X, y: START_Y, vx: 0, vy: 0 };
+    let hole = { x: 0, y: 0 };
+    let targetAngle = 0;
+    let targetReflectionX = 0;
+    let hintHtml = "";
+    let aimPoint = null;
+    
+    let isShooting = false;
+    let path = [];
+    let hitTop = false;
+    let bounceCount = 0;
+    let animationId;
+    let currentAngle = 0;
+
+    nextHole();
+    canvas.addEventListener('click', onCanvasClick);
+
+    function randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function computeTargetForTopReflection() {
+        const mirroredY = 2 * BALL_RADIUS - hole.y;
+        const dx = hole.x - START_X;
+        const dyMath = START_Y - mirroredY;
+        const angleRad = Math.atan2(dyMath, dx);
+        targetAngle = angleRad * 180 / Math.PI;
+
+        const denom = (mirroredY - START_Y);
+        const t = denom === 0 ? 0 : (BALL_RADIUS - START_Y) / denom;
+        targetReflectionX = START_X + t * dx;
+    }
+
+    function randomizeHole() {
+        const minX = Math.max(START_X + 220, Math.floor(canvas.width * 0.6));
+        const maxX = canvas.width - 60;
+        const minY = Math.max(BALL_RADIUS + 60, START_Y - 80);
+        const maxY = Math.min(canvas.height - BALL_RADIUS - 40, START_Y + 60);
+
+        hole.x = randInt(minX, maxX);
+        hole.y = randInt(minY, maxY);
+        computeTargetForTopReflection();
+
+        const angleText = Number.isFinite(targetAngle) ? targetAngle.toFixed(1) : "—";
+        const reflectText = Number.isFinite(targetReflectionX) ? targetReflectionX.toFixed(0) : "—";
+        hintHtml = `提示：把洞口关于上边界“对称”到桌面外，再从白球连到对称点，就能得到一次反射的发射方向。<br>建议角度≈ <strong>${angleText}°</strong>；预计反射点 x≈ <strong>${reflectText}</strong>`;
+        hintEl.style.display = 'none';
+        hintEl.innerHTML = "";
+    }
+
+    function drawTable() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // 绘制辅助平行线（虚线）
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 8]);
+        
+        // 上方平行线 (墙壁边缘)
+        ctx.beginPath();
+        ctx.moveTo(0, BALL_RADIUS);
+        ctx.lineTo(canvas.width, BALL_RADIUS);
+        ctx.stroke();
+
+        // 下方平行线 (球和洞所在的水平线)
+        ctx.beginPath();
+        ctx.moveTo(0, START_Y);
+        ctx.lineTo(canvas.width, START_Y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 绘制黑洞
+        ctx.fillStyle = '#111';
+        ctx.beginPath();
+        ctx.arc(hole.x, hole.y, HOLE_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+        // 洞的边缘高光
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        
+        // 绘制运动轨迹
+        if (path.length > 0) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(path[0].x, path[0].y);
+            for (let i = 1; i < path.length; i++) {
+                ctx.lineTo(path[i].x, path[i].y);
+            }
+            // 加上当前球的位置
+            ctx.lineTo(ball.x, ball.y);
+            ctx.stroke();
+        }
+
+        // 绘制白球
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, BALL_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+        // 球的立体感
+        let gradient = ctx.createRadialGradient(ball.x - 3, ball.y - 3, 2, ball.x, ball.y, BALL_RADIUS);
+        gradient.addColorStop(0, 'rgba(255,255,255,0.9)');
+        gradient.addColorStop(1, 'rgba(200,200,200,0.1)');
+        ctx.fillStyle = gradient;
+        ctx.fill();
+
+        if (aimPoint && !isShooting) {
+            ctx.fillStyle = 'rgba(241, 196, 15, 0.95)';
+            ctx.beginPath();
+            ctx.arc(aimPoint.x, aimPoint.y, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+        
+        // 如果球停下来了且碰过顶壁，绘制数学角标识
+        if (!isShooting && path.length > 0 && hitTop) {
+            drawMathConcepts();
+        }
+    }
+
+    function drawMathConcepts() {
+        // 寻找在顶部反射的点
+        let reflectionPoint = path.find(p => p.y <= BALL_RADIUS + 2);
+        if (!reflectionPoint) return;
+
+        ctx.font = "bold 16px 'Segoe UI'";
+        ctx.fillStyle = "#f1c40f"; // 黄色
+        
+        // 绘制法线 (垂直于墙壁)
+        ctx.strokeStyle = "#f1c40f";
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(reflectionPoint.x, reflectionPoint.y);
+        ctx.lineTo(reflectionPoint.x, reflectionPoint.y + 120);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 标注反射点
+        ctx.fillText("反射点", reflectionPoint.x - 24, reflectionPoint.y + 140);
+        
+        // 绘制入射角和反射角弧度
+        let angleRad = currentAngle * Math.PI / 180;
+        let incAngle = 90 - currentAngle; // 法线夹角
+        
+        ctx.beginPath();
+        ctx.arc(reflectionPoint.x, reflectionPoint.y, 40, Math.PI/2, Math.PI/2 + angleRad, false);
+        ctx.strokeStyle = "#e67e22";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#e67e22";
+        ctx.fillText(`入射角=${incAngle}°`, reflectionPoint.x - 90, reflectionPoint.y + 60);
+
+        ctx.beginPath();
+        ctx.arc(reflectionPoint.x, reflectionPoint.y, 50, Math.PI/2 - angleRad, Math.PI/2, false);
+        ctx.strokeStyle = "#3498db";
+        ctx.stroke();
+        ctx.fillStyle = "#3498db";
+        ctx.fillText(`反射角=${incAngle}°`, reflectionPoint.x + 10, reflectionPoint.y + 75);
+
+        // 绘制起点的内错角
+        ctx.fillStyle = "#e74c3c";
+        ctx.fillText(`内错角 = 发射角 = ${currentAngle}°`, path[0].x + 30, path[0].y - 15);
+        
+        ctx.beginPath();
+        ctx.arc(path[0].x, path[0].y, 40, 0, -angleRad, true);
+        ctx.strokeStyle = "#e74c3c";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+    }
+
+    function shoot() {
+        if (isShooting) return;
+
+        if (aimPoint) {
+            shootToPoint(aimPoint.x, aimPoint.y);
+            return;
+        }
+        
+        // 获取角度
+        let angleDeg = parseFloat(angleInputEl.value);
+        if (isNaN(angleDeg) || angleDeg <= 0 || angleDeg >= 90) {
+            messageEl.innerHTML = "<span style='color:red;'>⚠️ 请输入 1 到 89 之间的角度！</span>";
+            return;
+        }
+
+        // 重置物理状态，准备发射
+        resetPhysics();
+        currentAngle = angleDeg;
+        
+        let angleRad = angleDeg * Math.PI / 180;
+        // 角度是相对于水平向右。Canvas中Y轴向下，所以vy是负的
+        ball.vx = BALL_SPEED * Math.cos(angleRad);
+        ball.vy = -BALL_SPEED * Math.sin(angleRad);
+        
+        isShooting = true;
+        messageEl.innerHTML = "🎱 击球中...";
+        mathConceptEl.style.display = 'none';
+        
+        requestAnimationFrame(update);
+    }
+
+    function computeAngleDegFromPoint(x, y) {
+        const dx = x - ball.x;
+        const dyMath = ball.y - y;
+        const angleRad = Math.atan2(dyMath, dx);
+        return angleRad * 180 / Math.PI;
+    }
+
+    function shootToPoint(x, y) {
+        resetPhysics();
+        currentAngle = computeAngleDegFromPoint(x, y);
+        if (Number.isFinite(currentAngle)) angleInputEl.value = currentAngle.toFixed(1);
+
+        const dx = x - ball.x;
+        const dy = y - ball.y;
+        const len = Math.hypot(dx, dy) || 1;
+        ball.vx = BALL_SPEED * dx / len;
+        ball.vy = BALL_SPEED * dy / len;
+        isShooting = true;
+        const angleText = Number.isFinite(currentAngle) ? currentAngle.toFixed(1) : "—";
+        messageEl.innerHTML = `🎯 已选择反射点 x≈${x.toFixed(0)}，对应发射角≈${angleText}°；🎱 击球中...`;
+        mathConceptEl.style.display = 'none';
+
+        requestAnimationFrame(update);
+    }
+
+    function resetPhysics() {
+        cancelAnimationFrame(animationId);
+        ball.x = START_X;
+        ball.y = START_Y;
+        ball.vx = 0;
+        ball.vy = 0;
+        isShooting = false;
+        hitTop = false;
+        bounceCount = 0;
+        path = [{x: ball.x, y: ball.y}];
+    }
+
+    function resetShot() {
+        resetPhysics();
+        messageEl.innerHTML = "已重置击球：洞口不变，重新输入角度再试。";
+        aimPoint = null;
+        mathConceptEl.style.display = 'none';
+        drawTable();
+    }
+
+    function nextHole() {
+        resetPhysics();
+        randomizeHole();
+        aimPoint = null;
+        messageEl.innerHTML = "洞口已移动：先观察洞口位置，再输入角度击球，或点击上边台边某点击球（目标：至少一次碰到上边界后进洞）。";
+        mathConceptEl.style.display = 'none';
+        drawTable();
+    }
+
+    function onCanvasClick(e) {
+        if (isShooting) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+        const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+        const threshold = 26;
+        if (y > BALL_RADIUS + threshold) {
+            messageEl.innerHTML = "请点击上边台边附近的一点作为反射点。";
+            return;
+        }
+
+        const clampedX = Math.max(BALL_RADIUS, Math.min(canvas.width - BALL_RADIUS, x));
+        if (clampedX <= START_X + 6) {
+            messageEl.innerHTML = "请点击白球右侧的上边台边作为反射点（这样发射角在 0°～90° 之间）。";
+            return;
+        }
+        aimPoint = { x: clampedX, y: BALL_RADIUS };
+        drawTable();
+        shootToPoint(aimPoint.x, aimPoint.y);
+    }
+
+    function update() {
+        if (!isShooting) return;
+
+        // 记录轨迹点（拐点）
+        let prevX = ball.x;
+        let prevY = ball.y;
+
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+
+        let bounced = false;
+
+        // 墙壁碰撞检测
+        if (ball.x - BALL_RADIUS < 0) {
+            ball.x = BALL_RADIUS;
+            ball.vx *= -1;
+            bounced = true;
+        } else if (ball.x + BALL_RADIUS > canvas.width) {
+            ball.x = canvas.width - BALL_RADIUS;
+            ball.vx *= -1;
+            bounced = true;
+        }
+        
+        if (ball.y - BALL_RADIUS < 0) {
+            ball.y = BALL_RADIUS;
+            ball.vy *= -1;
+            hitTop = true;
+            bounced = true;
+        } else if (ball.y + BALL_RADIUS > canvas.height) {
+            ball.y = canvas.height - BALL_RADIUS;
+            ball.vy *= -1;
+            bounced = true;
+        }
+
+        if (bounced) {
+            // 在反弹的确切位置记录一个路径点
+            bounceCount += 1;
+            path.push({x: ball.x, y: ball.y});
+        }
+
+        // 黑洞碰撞检测
+        let dx = ball.x - hole.x;
+        let dy = ball.y - hole.y;
+        let distance = Math.hypot(dx, dy);
+        
+        if (distance < HOLE_RADIUS) {
+            // 进洞了！
+            isShooting = false;
+            path.push({x: hole.x, y: hole.y});
+            ball.x = hole.x; // 将球吸入洞中中心
+            ball.y = hole.y;
+            
+            if (hitTop) {
+                const delta = Math.abs(currentAngle - targetAngle);
+                const isPerfect = Number.isFinite(delta) && delta <= 0.5;
+                messageEl.innerHTML = isPerfect
+                    ? `<span style='color:#27ae60;'>🎉 完美进球！你几乎精确命中建议角度（${targetAngle.toFixed(1)}°）。点击“下一个洞”继续。</span>`
+                    : `<span style='color:#27ae60;'>🎉 进球了！你使用了 ${currentAngle}°（建议≈${targetAngle.toFixed(1)}°）。点击“下一个洞”继续。</span>`;
+                showMathExplanation(isPerfect);
+                hintEl.style.display = 'block';
+                hintEl.innerHTML = hintHtml;
+            } else {
+                messageEl.innerHTML = "<span style='color:#f39c12;'>⚠️ 进球了，但是没有经过上方墙壁的反射哦。可以点“重置击球”再试，或点“下一个洞”。</span>";
+            }
+            drawTable();
+            return;
+        }
+
+        // 停止条件：超出画面太远或反弹次数过多
+        if (bounceCount > MAX_BOUNCES || ball.y > canvas.height + 50) {
+            isShooting = false;
+            path.push({x: ball.x, y: ball.y});
+            let compareHint = "";
+            if (Number.isFinite(targetAngle)) {
+                if (Math.abs(currentAngle - targetAngle) <= 0.5) compareHint = "你几乎正确了，尝试让球更准确地撞到上边界反射点。";
+                else if (currentAngle > targetAngle) compareHint = "角度偏大：把角度调小一点。";
+                else compareHint = "角度偏小：把角度调大一点。";
+            }
+            messageEl.innerHTML = `<span style='color:#e74c3c;'>❌ 未能进洞（最多允许反弹 ${MAX_BOUNCES} 次）。你使用了 ${currentAngle}°（建议≈${targetAngle.toFixed(1)}°）。${compareHint} 你可以点“重置击球”再试，或点“下一个洞”。</span>`;
+            showMathExplanation(false);
+            drawTable();
+            return;
+        }
+
+        drawTable();
+        animationId = requestAnimationFrame(update);
+    }
+
+    function showMathExplanation(isPerfect) {
+        mathConceptEl.style.display = 'block';
+        if (isPerfect) {
+            mathExplanationEl.innerHTML = "太棒了！你使用的角度与建议角度几乎一致。把洞口关于上边界作对称后，白球到“对称洞口”的连线相当于把反射路径拉直，因此可以用<strong>平行线与角</strong>来验证入射与反射的角度关系。";
+        } else {
+            mathExplanationEl.innerHTML = `思路：把洞口关于上边界作对称，反射路径就变成一条直线。建议角度≈${targetAngle.toFixed(1)}°。再结合“入射角=反射角”和上下边界平行，解释为什么会形成相等的角。`;
+        }
+    }
+</script>
+
+</body>
+</html>
